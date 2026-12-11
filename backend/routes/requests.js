@@ -1,6 +1,7 @@
 const express = require("express");
 const pool = require("../db");
 const fs = require("fs");
+const { requireAuth, requireAdmin } = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -122,16 +123,32 @@ router.post("/", upload.single("photo"), async (req, res) => {
 });
 
 // GET ALL TICKETS
-// GET /
 
-router.get("/", async (req, res) => {
+router.get("/", requireAuth, async (req, res) => {
     try {
-        const sql = SELECT_REQUEST + " ORDER BY t.ticket_id DESC";
-        const [rows] = await pool.query(sql);
+        const isAdmin =
+            String(req.user.role).toLowerCase() === "admin";
+
+        let sql = SELECT_REQUEST;
+        const params = [];
+
+        if (!isAdmin) {
+            sql += " WHERE t.user_id = ?";
+            params.push(req.user.user_id);
+        }
+
+        sql += " ORDER BY t.ticket_id DESC";
+
+        const [rows] = await pool.query(sql, params);
+
         res.json(rows);
+
     } catch (error) {
         console.error("Get Tickets Error:", error);
-        res.status(500).json({ error: "Could not load tickets" });
+
+        res.status(500).json({
+            error: "Could not load tickets"
+        });
     }
 });
 
