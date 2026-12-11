@@ -158,6 +158,7 @@ router.get("/", requireAuth, async (req, res) => {
 // GET TICKET BY ID
 // GET /:id
 
+// GET TICKET BY ID
 router.get("/:id", requireAuth, async (req, res) => {
     try {
         const [rows] = await pool.query(
@@ -168,6 +169,9 @@ router.get("/:id", requireAuth, async (req, res) => {
         if (rows.length === 0) {
             return res.status(404).json({ error: "Ticket not found" });
         }
+        if (!isAdmin(req.user) && rows[0].user_id !== req.user.user_id) {
+            return res.status(403).json({ error: "Not allowed" });
+        }
 
         res.json(rows[0]);
     } catch (err) {
@@ -176,24 +180,37 @@ router.get("/:id", requireAuth, async (req, res) => {
     }
 });
 
-// UPDATE (a new photo is optional; without one, the old photo stays)
-// PUT /:id
-
-router.put(
-    "/:id",
-    requireAuth,
-    requireAdmin,
-    upload.single("photo"),
-    async (req, res) => {
-    const { error, data } = validate(req.body);
-    if (error) {
-        removeUpload(req);
-        return res.status(400).json({ error });
-    }
-
+// UPDATE: the owner can edit their own Pending ticket; an admin can edit any
+router.put("/:id", requireAuth, upload.single("photo"), async (req, res) => {
     try {
-        const fields = [data.title, data.description, data.location, data.status, data.priority_id, data.category_id, data.user_id];
-        let sql = "UPDATE ticket SET title = ?, description = ?, location = ?, status = ?, priority_id = ?, category_id = ?, user_id = ?";
+        const [existing] = await pool.query(
+            "SELECT user_id, status FROM ticket WHERE ticket_id = ?",
+            [req.params.id]
+        );
+
+        if (existing.length === 0) {
+            removeUpload(req);
+            return res.status(404).json({ error: "Ticket not found" });
+        }
+
+        const ticket = existing[0];
+        const admin = isAdmin(req.user);
+
+        if (!admin && (ticket.user_id !== req.user.user_id || ticket.status !== "Pending")) {
+            removeUpload(req);
+            return res.status(403).json({ error: "You can only edit your own pending requests" });
+        }
+
+        const { error, data } = validate(req.body, ticket.user_id);
+        if (error) {
+            removeUpload(req);
+            return res.status(400).json({ error });
+        }
+
+        if (!admin) data.status = ticket.status; // users cannot change status
+
+        const fields = [data.title, data.description, data.location, data.status, data.priority_id, data.category_id];
+        let sql = "UPDATE ticket SET title = ?, description = ?, location = ?, status = ?, priority_id = ?, category_id = ?";
 
         if (req.file) {
             const [photoResult] = await pool.query(
@@ -207,12 +224,7 @@ router.put(
         sql += " WHERE ticket_id = ?";
         fields.push(req.params.id);
 
-        const [result] = await pool.query(sql, fields);
-
-        if (result.affectedRows === 0) {
-            removeUpload(req);
-            return res.status(404).json({ error: "Ticket not found" });
-        }
+        await pool.query(sql, fields);
 
         const [rows] = await pool.query(SELECT_REQUEST + " WHERE t.ticket_id = ?", [req.params.id]);
         res.json(rows[0]);
@@ -223,20 +235,22 @@ router.put(
     }
 });
 
-// DELETE TICKET
-// DELETE /:id
-
+// DELETE: owner or admin
 router.delete("/:id", requireAuth, async (req, res) => {
     try {
-        const [result] = await pool.query(
-            "DELETE FROM ticket WHERE ticket_id = ?",
+        const [found] = await pool.query(
+            "SELECT user_id FROM ticket WHERE ticket_id = ?",
             [req.params.id]
         );
 
-        if (result.affectedRows === 0) {
+        if (found.length === 0) {
             return res.status(404).json({ error: "Ticket not found" });
         }
+        if (!isAdmin(req.user) && found[0].user_id !== req.user.user_id) {
+            return res.status(403).json({ error: "Not allowed" });
+        }
 
+        await pool.query("DELETE FROM ticket WHERE ticket_id = ?", [req.params.id]);
         res.status(204).end();
     } catch (err) {
         console.error("Delete Ticket Error:", err);
