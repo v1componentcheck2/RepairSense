@@ -155,7 +155,7 @@ router.get("/", requireAuth, async (req, res) => {
 // GET TICKET BY ID
 // GET /:id
 
-router.get("/:id", async (req, res) => {
+router.get("/:id", requireAuth, async (req, res) => {
     try {
         const [rows] = await pool.query(
             SELECT_REQUEST + " WHERE t.ticket_id = ?",
@@ -176,7 +176,12 @@ router.get("/:id", async (req, res) => {
 // UPDATE (a new photo is optional; without one, the old photo stays)
 // PUT /:id
 
-router.put("/:id", upload.single("photo"), async (req, res) => {
+router.put(
+    "/:id",
+    requireAuth,
+    requireAdmin,
+    upload.single("photo"),
+    async (req, res) => {
     const { error, data } = validate(req.body);
     if (error) {
         removeUpload(req);
@@ -218,7 +223,7 @@ router.put("/:id", upload.single("photo"), async (req, res) => {
 // DELETE TICKET
 // DELETE /:id
 
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", requireAuth, async (req, res) => {
     try {
         const [result] = await pool.query(
             "DELETE FROM ticket WHERE ticket_id = ?",
