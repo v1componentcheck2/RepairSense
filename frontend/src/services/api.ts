@@ -1,17 +1,22 @@
-
 import type {
-  RepairRequest,
-  NewRequestInput,
-  RequestStatus,
-  Priority,
   Category,
+  NewRequestInput,
+  Priority,
+  RepairRequest,
+  RequestStatus,
+  User,
 } from "../types/request";
 
-const API_URL =
-  import.meta.env.VITE_API_URL ||
-  "http://localhost:3001/api";
-
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3001/api";
 const SERVER_URL = API_URL.replace(/\/api\/?$/, "");
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
 
 type DatabaseTicket = {
   ticket_id: number;
@@ -36,117 +41,111 @@ const STATUS_MAP: Record<string, RequestStatus> = {
   Resolved: "resolved",
 };
 
-const PRIORITY_MAP: Record<number, Priority> = {
-  1: "Low",
-  2: "Medium",
-  3: "High",
-};
+const PRIORITY_MAP: Record<number, Priority> = { 1: "Low", 2: "Medium", 3: "High" };
 
-// Convert database records into frontend objects
-function mapTicket(ticket: DatabaseTicket): RepairRequest {
+function mapTicket(t: DatabaseTicket): RepairRequest {
   return {
-    id: String(ticket.ticket_id),
-    user_id: String(ticket.user_id),
-    title: ticket.title,
-    fullName: ticket.full_name,
-    role: ticket.role,
-    department: ticket.department,
-    location: ticket.location,
-    description: ticket.description || "",
-    category: ticket.category,
-    category_id: String(ticket.category_id),
-    priority_id: String(ticket.priority_id),
-    priority: PRIORITY_MAP[ticket.priority_id] || "Low",
-    status: STATUS_MAP[ticket.status] || "pending",
-    photo: ticket.photo
-      ? `${SERVER_URL}/uploads/${encodeURIComponent(ticket.photo)}`
-      : "",
-    createdAt: ticket.created_at,
+    id: String(t.ticket_id),
+    user_id: String(t.user_id),
+    title: t.title,
+    fullName: t.full_name,
+    role: t.role,
+    department: t.department,
+    location: t.location,
+    description: t.description || "",
+    category: t.category,
+    category_id: String(t.category_id),
+    priority_id: String(t.priority_id),
+    priority: PRIORITY_MAP[t.priority_id] || "Low",
+    status: STATUS_MAP[t.status] || "pending",
+    photo: t.photo ? `${SERVER_URL}/uploads/${encodeURIComponent(t.photo)}` : "",
+    createdAt: t.created_at,
   };
 }
 
-// Handle API errors
-async function checkResponse(response: Response) {
+// One place for every request: sends the login cookie and turns errors into ApiError
+async function api(path: string, options: RequestInit = {}): Promise<Response> {
+  const response = await fetch(`${API_URL}${path}`, {
+    ...options,
+    credentials: "include",
+  });
+
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-
-    throw new Error(
-      data.error || `Request failed: ${response.status}`
-    );
+    throw new ApiError(data.error || `Request failed: ${response.status}`, response.status);
   }
+
+  return response;
 }
 
-// GET ALL REQUESTS
-export async function getRequests(): Promise<RepairRequest[]> {
-  const response = await fetch(`${API_URL}/requests`);
-
-  await checkResponse(response);
-
-  const data: DatabaseTicket[] = await response.json();
-
-  return data.map(mapTicket);
+function jsonOptions(body: unknown): RequestInit {
+  return {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  };
 }
 
-// GET SINGLE REQUEST
-export async function getRequest(
-  id: string
-): Promise<RepairRequest> {
-  const response = await fetch(`${API_URL}/requests/${id}`);
-
-  await checkResponse(response);
-
-  const data: DatabaseTicket = await response.json();
-
-  return mapTicket(data);
-}
-
-// GET CATEGORIES
-export async function getCategories(): Promise<Category[]> {
-  const response = await fetch(`${API_URL}/categories`);
-
-  await checkResponse(response);
-
-  return response.json();
-}
-
-// CREATE REQUEST
-export async function createRequest(
-  input: NewRequestInput,
-  userId: string
-): Promise<RepairRequest> {
+function ticketForm(input: NewRequestInput): FormData {
   const formData = new FormData();
-
   formData.append("title", input.title);
   formData.append("description", input.description);
   formData.append("location", input.location);
   formData.append("category_id", input.category_id);
   formData.append("priority_id", input.priority_id);
-  formData.append("user_id", userId);
-  formData.append("status", "Pending");
-
-  if (input.photo) {
-    formData.append("photo", input.photo);
-  }
-
-  const response = await fetch(`${API_URL}/requests`, {
-    method: "POST",
-    body: formData,
-  });
-
-  await checkResponse(response);
-
-  const data: DatabaseTicket = await response.json();
-
-  return mapTicket(data);
+  if (input.photo) formData.append("photo", input.photo);
+  return formData;
 }
 
-// DELETE REQUEST
-export async function deleteRequest(
-  id: string
-): Promise<void> {
-  const response = await fetch(`${API_URL}/requests/${id}`, {
-    method: "DELETE",
-  });
+// AUTH
+export async function signupUser(input: {
+  name: string;
+  email: string;
+  password: string;
+  role: string;
+  department: string;
+}): Promise<User> {
+  const res = await api("/auth/signup", jsonOptions(input));
+  return res.json();
+}
 
-  await checkResponse(response);
+export async function loginUser(email: string, password: string): Promise<User> {
+  const res = await api("/auth/login", jsonOptions({ email, password }));
+  return res.json();
+}
+
+export async function logoutUser(): Promise<void> {
+  await api("/auth/logout", { method: "POST" });
+}
+
+export async function getMe(): Promise<User> {
+  const res = await api("/auth/me");
+  return res.json();
+}
+
+// CATEGORIES
+export async function getCategories(): Promise<Category[]> {
+  const res = await api("/categories");
+  return res.json();
+}
+
+// REQUESTS
+export async function getRequests(): Promise<RepairRequest[]> {
+  const res = await api("/requests");
+  const data: DatabaseTicket[] = await res.json();
+  return data.map(mapTicket);
+}
+
+export async function createRequest(input: NewRequestInput): Promise<RepairRequest> {
+  const res = await api("/requests", { method: "POST", body: ticketForm(input) });
+  return mapTicket(await res.json());
+}
+
+export async function updateRequest(id: string, input: NewRequestInput): Promise<RepairRequest> {
+  const res = await api(`/requests/${id}`, { method: "PUT", body: ticketForm(input) });
+  return mapTicket(await res.json());
+}
+
+export async function deleteRequest(id: string): Promise<void> {
+  await api(`/requests/${id}`, { method: "DELETE" });
 }
