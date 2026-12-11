@@ -1,5 +1,9 @@
 
+<<<<<<< HEAD
 import { useEffect, useState } from "react";
+=======
+import { useState } from "react";
+>>>>>>> 01823130d31af9fc2a381452cbe7789094adfedf
 import {
   LuCircleCheck,
   LuClock,
@@ -15,6 +19,7 @@ import RequestDetailModal from "../components/RequestDetailModal";
 import SearchBar from "../components/Searchbar";
 import Sidebar from "../components/Sidebar";
 import StatCard from "../components/StatCard";
+<<<<<<< HEAD
 
 import {
   getRequests,
@@ -22,6 +27,10 @@ import {
   deleteRequest,
 } from "../services/api";
 
+=======
+import TicketHistory from "../components/TicketHistory";
+import { useLocalStorage } from "../hooks/useLocalStorage";
+>>>>>>> 01823130d31af9fc2a381452cbe7789094adfedf
 import type {
   NavFilter,
   NewRequestInput,
@@ -36,11 +45,22 @@ import "./Dashboard.css";
 const CURRENT_USER_ID = "1";
 
 function Dashboard() {
+<<<<<<< HEAD
   const [requests, setRequests] = useState<RepairRequest[]>([]);
+=======
+  // Temporarily save requests in browser localStorage.
+  // This will eventually be replaced with backend API calls.
+  const [requests, setRequests] = useLocalStorage<RepairRequest[]>(
+    "repairsense:requests",
+    [],
+  );
+
+>>>>>>> 01823130d31af9fc2a381452cbe7789094adfedf
   const [filter, setFilter] = useState<NavFilter>("all");
   const [query, setQuery] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [openInEditMode, setOpenInEditMode] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -71,9 +91,11 @@ function Dashboard() {
     loadRequests();
   }, []);
   
+  // Always get the latest selected request from the list.
   const selectedRequest =
     requests.find((r) => r.id === selectedId) ?? null;
 
+  // Count requests by status.
   const countByStatus = (status: RequestStatus) =>
     requests.filter((r) => r.status === status).length;
 
@@ -84,6 +106,7 @@ function Dashboard() {
     resolved: countByStatus("resolved"),
   };
 
+  // Filter and search requests.
   const visibleRequests = requests.filter((r) => {
     const matchesFilter =
       filter === "all" ||
@@ -156,6 +179,63 @@ async function handleAddRequest(input: NewRequestInput) {
       setError(message);
       window.alert(message);
     }
+      filter === "ticket-progress" ||
+      filter === "history";
+  
+    const text = `${r.title} ${r.location}`.toLowerCase();
+  
+    return matchesFilter && text.includes(query.trim().toLowerCase());
+  });
+
+
+  // Add a new maintenance request.
+  function handleAddRequest(input: NewRequestInput) {
+    const newRequest: RepairRequest = {
+      ...input,
+      id: crypto.randomUUID(),
+      status: "pending",
+      createdAt: new Date().toISOString(),
+    };
+
+    setRequests((prev) => [newRequest, ...prev]);
+    setIsModalOpen(false);
+  }
+
+  // Delete a maintenance request.
+  function handleDelete(id: string) {
+    if (!window.confirm("Delete this request?")) return;
+
+    setRequests((prev) => prev.filter((r) => r.id !== id));
+
+    // Close the detail window if the deleted request was open.
+    setSelectedId((current) => (current === id ? null : current));
+    setOpenInEditMode(false);
+  }
+
+  // Update an existing maintenance request.
+  function handleUpdateRequest(
+    id: string,
+    updates: Partial<RepairRequest>,
+  ) {
+    setRequests((prev) =>
+      prev.map((request) =>
+        request.id === id
+          ? { ...request, ...updates }
+          : request,
+      ),
+    );
+  }
+
+  // Open a request directly in edit mode.
+  function handleEditRequest(id: string) {
+    setSelectedId(id);
+    setOpenInEditMode(true);
+  }
+
+  // Close the request details modal.
+  function handleCloseDetails() {
+    setSelectedId(null);
+    setOpenInEditMode(false);
   }
 
   return (
@@ -213,6 +293,7 @@ async function handleAddRequest(input: NewRequestInput) {
           />
         </section>
 
+<<<<<<< HEAD
         <SearchBar
           value={query}
           onChange={setQuery}
@@ -240,8 +321,50 @@ async function handleAddRequest(input: NewRequestInput) {
         ) : (
           <EmptyState hasRequests={requests.length > 0} />
         )}
+=======
+        <SearchBar value={query} onChange={setQuery} />
+        
+      {filter === "ticket-progress" ? (
+        <TicketHistory
+          key="progress"
+          progress
+          requests={visibleRequests}
+          onOpen={(id) => {
+            setSelectedId(id);
+            setOpenInEditMode(false);
+          }}
+        />
+      ) : filter === "history" ? (
+        <TicketHistory
+          key="history"
+          requests={visibleRequests}
+          onOpen={(id) => {
+            setSelectedId(id);
+            setOpenInEditMode(false);
+          }}
+        />
+      ) : visibleRequests.length > 0 ? (
+        <section className="grid">
+          {visibleRequests.map((request) => (
+            <RequestCard
+              key={request.id}
+              request={request}
+              onOpen={(id) => {
+                setSelectedId(id);
+                setOpenInEditMode(false);
+              }}
+              onEdit={handleEditRequest}
+              onDelete={handleDelete}
+            />
+          ))}
+        </section>
+      ) : (
+  <EmptyState hasRequests={requests.length > 0} />
+)}
+>>>>>>> 01823130d31af9fc2a381452cbe7789094adfedf
       </main>
 
+      {/* New Request Modal */}
       {isModalOpen && (
         <NewRequestModal
           onClose={() => {
@@ -251,11 +374,14 @@ async function handleAddRequest(input: NewRequestInput) {
         />
       )}
 
+      {/* Request Details and Edit Modal */}
       {selectedRequest && (
         <RequestDetailModal
           request={selectedRequest}
-          onClose={() => setSelectedId(null)}
+          startInEditMode={openInEditMode}
+          onClose={handleCloseDetails}
           onDelete={handleDelete}
+          onUpdate={handleUpdateRequest}
         />
       )}
     </div>

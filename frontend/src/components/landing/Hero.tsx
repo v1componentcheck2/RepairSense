@@ -13,7 +13,7 @@ function Hero() {
             follow them until they’re fixed.
           </p>
           <div className="lp-hero-actions">
-            <Link to="/dashboard" className="lp-btn lp-btn-light">
+            <Link to="/signup" className="lp-btn lp-btn-light">
               Get Started
             </Link>
             <a href="#how-it-works" className="lp-btn lp-btn-outline">

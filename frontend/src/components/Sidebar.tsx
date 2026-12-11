@@ -1,7 +1,5 @@
 import type { IconType } from "react-icons";
 import {
-  LuCircleCheck,
-  LuClock,
   LuHistory,
   LuLayoutGrid,
   LuLoader,
@@ -34,9 +32,7 @@ type NavItem = {
 function Sidebar({ activeFilter, counts, onFilterChange }: SidebarProps) {
   const items: NavItem[] = [
     { filter: "all", label: "All Requests", icon: LuLayoutGrid, count: counts.all },
-    { filter: "pending", label: "Pending", icon: LuClock, count: counts.pending },
-    { filter: "progress", label: "In Progress", icon: LuLoader, count: counts.progress },
-    { filter: "resolved", label: "Resolved", icon: LuCircleCheck, count: counts.resolved },
+    { filter: "ticket-progress", label: "Ticket Progress", icon: LuLoader, count: counts.all },
     { filter: "history", label: "Ticket History", icon: LuHistory },
   ];
 

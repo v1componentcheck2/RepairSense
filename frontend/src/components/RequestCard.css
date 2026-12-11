@@ -1,3 +1,4 @@
+/* ---------- Card ---------- */
 .card {
   background: var(--card);
   border-radius: 12px;
@@ -14,7 +15,7 @@
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
 }
 
-/* ---------- Thumbnail (fixed height, photo is cropped to fit) ---------- */
+/* ---------- Thumbnail ---------- */
 .thumb {
   height: 130px;
   flex-shrink: 0;
@@ -34,8 +35,8 @@
 
 .thumb-icon {
   display: flex;
-  font-size: 34px;
-  color: var(--button);
+  font-size: 36px;
+  color: #9ca3af;
 }
 
 /* ---------- Body ---------- */
@@ -55,6 +56,7 @@
 
 .tag {
   background: var(--chip);
+  color: var(--text);
   font-size: 11px;
   font-weight: 600;
   padding: 3px 9px;
@@ -83,6 +85,7 @@
   color: var(--priority-high-text);
 }
 
+/* ---------- Request Details ---------- */
 .title {
   font-size: 15px;
   overflow-wrap: anywhere;
@@ -108,7 +111,7 @@
   color: #dc2626;
 }
 
-/* Long descriptions are cut at 3 lines; the full text is in the detail window */
+/* Description is shortened to 3 lines */
 .desc {
   color: var(--muted);
   font-size: 12px;
@@ -131,7 +134,7 @@
   padding-top: 14px;
 }
 
-/* Read-only status (only an admin changes it) */
+/* Status Badge */
 .status-badge {
   display: inline-block;
   font-size: 11px;
@@ -155,23 +158,48 @@
   color: var(--status-resolved-text);
 }
 
+/* ---------- Edit and Delete Buttons ---------- */
+.card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .icon-btn {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
+  border: none;
   border-radius: 6px;
   background: var(--chip);
+  color: var(--text);
   display: grid;
   place-items: center;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.icon-btn svg {
+  width: 16px;
+  height: 16px;
 }
 
 .icon-btn:hover {
   background: var(--button);
   color: #fff;
-
-  /* ---------- "No photo" placeholder ---------- */
-.thumb-icon {
-  display: flex;
-  font-size: 36px;
-  color: #9ca3af;
 }
+
+.icon-btn:focus-visible {
+  outline: 2px solid var(--button);
+  outline-offset: 2px;
+}
+
+/* ---------- Responsive Design ---------- */
+@media (max-width: 600px) {
+  .thumb {
+    height: 120px;
+  }
+
+  .body {
+    padding: 12px;
+  }
 }

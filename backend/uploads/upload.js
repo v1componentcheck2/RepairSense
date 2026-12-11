@@ -1,20 +1,36 @@
+
 const multer = require("multer");
-const path = require("path");
+const { randomUUID } = require("crypto");
+
+const allowedTypes = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp"
+};
 
 const storage = multer.diskStorage({
     destination: __dirname,
+
     filename: (req, file, cb) => {
-        const unique = Date.now() + "-" + Math.round(Math.random() * 1e6);
-        cb(null, unique + path.extname(file.originalname));
+        const unique = randomUUID();
+
+        cb(null, unique + allowedTypes[file.mimetype]);
     },
 });
 
 const upload = multer({
     storage,
-    limits: { fileSize: 5 * 1024 * 1024 },
+
+    limits: {
+        fileSize: 5 * 1024 * 1024
+    },
+
     fileFilter: (req, file, cb) => {
-        if (file.mimetype.startsWith("image/")) cb(null, true);
-        else cb(new Error("Only image files are allowed"));
+        if (allowedTypes[file.mimetype]) {
+            cb(null, true);
+        } else {
+            cb(new Error("Only JPG, PNG and WEBP images are allowed"));
+        }
     },
 });
 

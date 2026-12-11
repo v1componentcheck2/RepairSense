@@ -1,0 +1,21 @@
+.history-view { display: grid; gap: 16px; }
+.history-toolbar,.history-heading,.history-bottom { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; }
+.history-toolbar h2 { display:flex; align-items:center; gap:8px; font-size:18px; }
+.history-toolbar p,.history-bottom p,.history-heading small { color:var(--muted); font-size:13px; overflow-wrap:anywhere; }
+.history-filters { display:flex; gap:12px; flex-wrap:wrap; }
+.history-filters label { display:grid; gap:5px; font-size:12px; color:var(--muted); }
+.history-filters select { font:inherit; color:var(--text); background:white; border:1px solid var(--line); border-radius:8px; padding:9px 12px; }
+.history-ticket { background:var(--card); border-radius:12px; padding:20px; box-shadow:0 2px 10px #0000000d; display:grid; gap:16px; min-width:0; }
+.history-heading h3 { font-size:18px; overflow-wrap:anywhere; margin-top:5px; }
+.history-heading > div { min-width:0; }
+.history-meta { display:flex; align-items:center; flex-wrap:wrap; gap:12px; font-size:13px; color:var(--muted); }
+.history-meta span { display:inline-flex; align-items:center; gap:5px; }
+.history-steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); list-style:none; padding:16px 0; margin:0; border-block:1px solid var(--line); }
+.history-steps li { position:relative; display:grid; justify-items:center; gap:7px; text-align:center; font-size:12px; color:var(--muted); }
+.history-steps li svg { width:32px; height:32px; padding:7px; border-radius:50%; background:var(--chip); z-index:1; }
+.history-steps li:not(:last-child)::after { content:""; position:absolute; top:15px; left:50%; width:100%; height:2px; background:var(--line); }
+.history-steps li.done::after { background:var(--priority-low-text); }
+.history-steps li.done svg { background:var(--priority-low-bg); color:var(--priority-low-text); }
+.history-steps li.current { color:var(--button); font-weight:600; }
+.history-steps li.current svg { background:var(--button); color:white; }
+@media(max-width:720px) { .history-ticket { padding:14px; } .history-steps li { font-size:10px; } .history-filters { width:100%; } .history-filters label { flex:1; min-width:0; } }

@@ -1,0 +1,20 @@
+.pending-list { display: grid; gap: 18px; }
+.pending-notice { display: flex; align-items: flex-start; gap: 12px; padding: 18px; border-radius: 10px; background: var(--status-pending-bg); color: var(--status-pending-text); }
+.pending-notice > svg { flex-shrink: 0; font-size: 24px; }
+.pending-notice p { margin-top: 4px; font-size: 14px; }
+.pending-request { background: var(--card); border-radius: 12px; padding: 22px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+.pending-heading, .pending-bottom { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.pending-heading h2 { font-size: 19px; margin-top: 8px; overflow-wrap: anywhere; }
+.pending-meta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; color: var(--muted); font-size: 13px; margin-top: 12px; }
+.pending-meta span { display: inline-flex; align-items: center; gap: 5px; }
+.pending-steps { display: grid; grid-template-columns: repeat(4,1fr); list-style: none; padding: 22px 0; margin: 18px 0; border-block: 1px solid var(--line); }
+.pending-steps li { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.pending-steps li:not(:last-child)::after { content: ''; position: absolute; top: 17px; left: calc(50% + 22px); width: calc(100% - 44px); height: 2px; background: var(--line); }
+.pending-steps li > svg { width: 36px; height: 36px; padding: 7px; border-radius: 50%; background: var(--chip); }
+.pending-steps .done { color: var(--status-resolved-text); }
+.pending-steps .done > svg { background: var(--status-resolved-bg); }
+.pending-steps .current { color: var(--status-pending-text); }
+.pending-steps .current > svg { background: var(--status-pending-bg); }
+.pending-bottom p { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; white-space: pre-wrap; }
+.pending-bottom button { flex-shrink: 0; }
+@media(max-width: 600px) { .pending-request { padding: 16px; } .pending-steps { grid-template-columns: 1fr 1fr; gap: 18px; } .pending-steps li::after { display: none; } .pending-bottom { flex-direction: column; } }

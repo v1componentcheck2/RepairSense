@@ -9,10 +9,8 @@ export type Priority =
   | "Medium"
   | "High";
 
-export type NavFilter =
-  | "all"
-  | RequestStatus
-  | "history";
+// "history" is a sidebar view, not a real ticket status
+export type NavFilter = "all" | RequestStatus | "history";
 
 export type RepairRequest = {
   id: string;

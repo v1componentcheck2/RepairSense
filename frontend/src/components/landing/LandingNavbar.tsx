@@ -20,10 +20,16 @@ function LandingNavbar() {
             </a>
           ))}
         </nav>
+        
+        <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+          <Link to="/login" className="lp-btn lp-btn-primary">
+            Log In
+          </Link>
 
-        <Link to="/dashboard" className="lp-btn lp-btn-primary">
-          Get Started
-        </Link>
+          <Link to="/signup" className="lp-btn lp-btn-primary">
+            Sign Up
+          </Link>
+        </div>
       </div>
     </header>
   );

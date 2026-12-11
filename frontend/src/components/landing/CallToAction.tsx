@@ -9,7 +9,7 @@ function CallToAction() {
           Open the dashboard to submit a request or check the status of an
           existing one.
         </p>
-        <Link to="/dashboard" className="lp-btn lp-btn-sand">
+        <Link to="/signup" className="lp-btn lp-btn-sand">
           Get Started
         </Link>
       </div>
