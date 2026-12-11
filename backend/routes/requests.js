@@ -44,7 +44,7 @@ function removeUpload(req) {
 
 // VALIDATION FUNCTION
 
-function validate(body = {}) {
+function validate(body = {}, userId) {
     const title = (body.title || "").trim();
     const location = (body.location || "").trim();
     const description = (body.description || "").trim();
@@ -52,7 +52,7 @@ function validate(body = {}) {
     const status = body.status || "Pending";
     const priority_id = Number(body.priority_id || 1);
     const category_id = Number(body.category_id);
-    const user_id = Number(body.user_id || 1);
+    const user_id = Number(userId);
 
     if (!title || !location) {
         return { error: "Title and location are required" };
@@ -90,8 +90,11 @@ function validate(body = {}) {
 // CREATE (with an optional photo)
 // POST /
 
-router.post("/", upload.single("photo"), async (req, res) => {
-    const { error, data } = validate(req.body);
+router.post("/", requireAuth, upload.single("photo"), async (req, res) => {
+
+    const user_id = req.user.user_id;
+
+    const { error, data } = validate(req.body, user_id);
     if (error) {
         removeUpload(req);
         return res.status(400).json({ error });
