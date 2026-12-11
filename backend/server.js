@@ -5,6 +5,8 @@ const express = require("express");
 const cors = require("cors");
 const path = require("path");
 const pool = require("./db");
+const session = require("express-session");
+const authRouter = require("./routes/auth");
 
 const requestsRouter = require("./routes/requests");
 const categoriesRouter = require("./routes/categories");
