@@ -1,16 +1,8 @@
+export type RequestStatus = "pending" | "progress" | "resolved";
 
-export type RequestStatus =
-  | "pending"
-  | "progress"
-  | "resolved";
+export type Priority = "Low" | "Medium" | "High";
 
-export type Priority =
-  | "Low"
-  | "Medium"
-  | "High";
-
-// "history" is a sidebar view, not a real ticket status
-export type NavFilter = "all" | RequestStatus | "history";
+export type NavFilter = "all" | RequestStatus | "ticket-progress" | "history";
 
 export type RepairRequest = {
   id: string;
@@ -32,9 +24,6 @@ export type RepairRequest = {
 
 export type NewRequestInput = {
   title: string;
-  fullName: string;
-  role: string;
-  department: string;
   location: string;
   description: string;
   category_id: string;
@@ -45,4 +34,12 @@ export type NewRequestInput = {
 export type Category = {
   category_id: number;
   category_name: string;
+};
+
+export type User = {
+  user_id: number;
+  full_name: string;
+  email: string;
+  role: string;
+  department: string;
 };
