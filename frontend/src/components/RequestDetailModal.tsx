@@ -1,4 +1,5 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent, } from "react";
+import { useEffect, useState } from "react";
+import type { ChangeEvent, FormEvent } from "react";
 import {
   LuCalendar,
   LuImageOff,
@@ -8,30 +9,28 @@ import {
   LuUser,
   LuX,
 } from "react-icons/lu";
-import { CATEGORIES, DEPARTMENTS, PRIORITIES, ROLES, STATUS_LABELS, } from "../constants/requestOptions";
-import type { RepairRequest } from "../types/request";
+import { STATUS_LABELS } from "../constants/requestOptions";
+import { getCategories } from "../services/api";
+import type { Category, NewRequestInput, RepairRequest } from "../types/request";
 import "./RequestDetailModal.css";
-
-type EditableFields = Pick<
-  RepairRequest,
-  | "title"
-  | "category"
-  | "priority"
-  | "fullName"
-  | "role"
-  | "department"
-  | "location"
-  | "description"
-  | "photo"
->;
 
 type RequestDetailModalProps = {
   request: RepairRequest;
   startInEditMode: boolean;
   onClose: () => void;
   onDelete: (id: string) => void;
-  onUpdate: (id: string, updates: EditableFields) => void;
+  onUpdate: (id: string, input: NewRequestInput) => Promise<void>;
 };
+
+function toForm(r: RepairRequest) {
+  return {
+    title: r.title,
+    location: r.location,
+    description: r.description,
+    category_id: r.category_id,
+    priority_id: r.priority_id,
+  };
+}
 
 function RequestDetailModal({
   request,
@@ -41,122 +40,104 @@ function RequestDetailModal({
   onUpdate,
 }: RequestDetailModalProps) {
   const [isEditing, setIsEditing] = useState(startInEditMode);
+  const [form, setForm] = useState(() => toForm(request));
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [newPhoto, setNewPhoto] = useState<File | null>(null);
+  const [newPreview, setNewPreview] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
-  // Editable request information.
-  const [formData, setFormData] = useState<EditableFields>({
-    title: request.title,
-    category: request.category,
-    priority: request.priority,
-    fullName: request.fullName,
-    role: request.role,
-    department: request.department,
-    location: request.location,
-    description: request.description,
-    photo: request.photo,
-  });
+  // Categories for the edit dropdown
+  useEffect(() => {
+    getCategories().then(setCategories).catch(() => {});
+  }, []);
 
-  // Update a form field.
-  function handleChange<K extends keyof EditableFields>(
-    field: K,
-    value: EditableFields[K],
-  ) {
-    setFormData((prev) => ({
-      ...prev,
-      [field]: value,
-    }));
-  }
-
-  // Load the latest request information when entering edit mode.
-  function handleEdit() {
-    setFormData({
-      title: request.title,
-      category: request.category,
-      priority: request.priority,
-      fullName: request.fullName,
-      role: request.role,
-      department: request.department,
-      location: request.location,
-      description: request.description,
-      photo: request.photo,
-    });
-
-    setIsEditing(true);
-  }
-
-  // Upload and preview a replacement photo.
-  function handlePhotoChange(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-
-    if (!file) return;
-
-    if (!file.type.startsWith("image/")) {
-      alert("Please select a valid image file.");
-      e.target.value = "";
+  // Preview of a newly chosen photo
+  useEffect(() => {
+    if (!newPhoto) {
+      setNewPreview("");
       return;
     }
+    const url = URL.createObjectURL(newPhoto);
+    setNewPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [newPhoto]);
 
-    // Limit uploaded images to 5 MB.
-    if (file.size > 5 * 1024 * 1024) {
-      alert("The image must not exceed 5 MB.");
-      e.target.value = "";
-      return;
-    }
-
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        handleChange("photo", reader.result);
-      }
-    };
-
-    reader.onerror = () => {
-      alert("Unable to read the selected image.");
-      e.target.value = "";
-    };
-
-    reader.readAsDataURL(file);
-  }
-
-  // Save edited information.
-  function handleSave(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-
-    onUpdate(request.id, formData);
-    setIsEditing(false);
-  }
-
-  // Cancel editing without saving changes.
-  function handleCancelEdit() {
-    setFormData({
-      title: request.title,
-      category: request.category,
-      priority: request.priority,
-      fullName: request.fullName,
-      role: request.role,
-      department: request.department,
-      location: request.location,
-      description: request.description,
-      photo: request.photo,
-    });
-
-    setIsEditing(false);
-  }
-
-  // Close on Escape and lock page scrolling.
+  // Close on Escape and lock page scrolling
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
     }
-
     document.addEventListener("keydown", handleKeyDown);
     document.body.classList.add("no-scroll");
-
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
       document.body.classList.remove("no-scroll");
     };
   }, [onClose]);
+
+  function handleChange(
+    e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>,
+  ) {
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+  }
+
+  function handlePhotoChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0] ?? null;
+    if (!file) return;
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setError("Please select a JPG, PNG or WEBP image.");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError("The image must not exceed 5 MB.");
+      e.target.value = "";
+      return;
+    }
+
+    setError("");
+    setNewPhoto(file);
+  }
+
+  function handleEdit() {
+    setForm(toForm(request));
+    setNewPhoto(null);
+    setError("");
+    setIsEditing(true);
+  }
+
+  function handleCancelEdit() {
+    setForm(toForm(request));
+    setNewPhoto(null);
+    setError("");
+    setIsEditing(false);
+  }
+
+  async function handleSave(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (saving) return;
+
+    try {
+      setSaving(true);
+      setError("");
+      await onUpdate(request.id, {
+        ...form,
+        title: form.title.trim(),
+        location: form.location.trim(),
+        description: form.description.trim(),
+        photo: newPhoto,
+      });
+      setNewPhoto(null);
+      setIsEditing(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save changes.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   const submittedAt = new Date(request.createdAt).toLocaleString("en-US", {
     year: "numeric",
@@ -165,6 +146,8 @@ function RequestDetailModal({
     hour: "numeric",
     minute: "2-digit",
   });
+
+  const editPhoto = newPreview || request.photo;
 
   return (
     <div className="detail-overlay" onClick={onClose}>
@@ -175,23 +158,14 @@ function RequestDetailModal({
         aria-labelledby="detail-title"
         onClick={(e) => e.stopPropagation()}
       >
-        <button
-          type="button"
-          className="detail-close"
-          onClick={onClose}
-          aria-label="Close details"
-        >
+        <button type="button" className="detail-close" onClick={onClose} aria-label="Close details">
           <LuX aria-hidden="true" />
         </button>
 
-        {/* Photo in view mode */}
         {!isEditing && (
           <div className="detail-photo">
             {request.photo ? (
-              <img
-                src={request.photo}
-                alt={`Evidence for ${request.title}`}
-              />
+              <img src={request.photo} alt={`Evidence for ${request.title}`} />
             ) : (
               <div className="detail-photo-empty">
                 <LuImageOff aria-hidden="true" />
@@ -203,24 +177,23 @@ function RequestDetailModal({
 
         <div className="detail-body">
           {isEditing ? (
-            /* EDIT MODE */
             <form onSubmit={handleSave} className="detail-edit-form">
               <h2 id="detail-title" className="detail-title">
                 Edit Maintenance Request
               </h2>
 
-              {/* Photo Upload */}
+              {error && (
+                <p className="error-message" role="alert">
+                  {error}
+                </p>
+              )}
+
               <div className="photo-edit-section">
-                <span className="photo-edit-label">
-                  Request Photo
-                </span>
+                <span className="photo-edit-label">Request Photo</span>
 
                 <div className="photo-edit-preview">
-                  {formData.photo ? (
-                    <img
-                      src={formData.photo}
-                      alt="Selected request"
-                    />
+                  {editPhoto ? (
+                    <img src={editPhoto} alt="Selected request" />
                   ) : (
                     <div className="detail-photo-empty">
                       <LuImageOff aria-hidden="true" />
@@ -232,126 +205,63 @@ function RequestDetailModal({
                 <div className="photo-edit-actions">
                   <label className="btn-upload">
                     Choose Photo
-
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp"
                       onChange={handlePhotoChange}
                     />
                   </label>
-
-                  {formData.photo && (
-                    <button
-                      type="button"
-                      className="btn-remove-photo"
-                      onClick={() => handleChange("photo", "")}
-                    >
-                      Remove Photo
-                    </button>
-                  )}
                 </div>
 
-                <small>
-                  Supported image files only. Maximum size: 5 MB.
-                </small>
+                <small>JPG, PNG or WEBP. Maximum size: 5 MB.</small>
               </div>
 
-              {/* Request Title */}
               <label>
                 Request Title
                 <input
                   type="text"
-                  value={formData.title}
-                  onChange={(e) =>
-                    handleChange("title", e.target.value)
-                  }
+                  name="title"
+                  value={form.title}
+                  onChange={handleChange}
+                  maxLength={100}
                   required
                 />
               </label>
 
-              {/* Full Name */}
-              <label>
-                Full Name
-                <input
-                  type="text"
-                  value={formData.fullName}
-                  onChange={(e) =>
-                    handleChange("fullName", e.target.value)
-                  }
-                  required
-                />
-              </label>
-
-              {/* Role and Department */}
-              <div className="row">
-                <label>
-                  Role
-                  <select
-                    value={formData.role}
-                    onChange={(e) => handleChange("role", e.target.value)}
-                    required
-                  >
-                    {ROLES.map((role) => (
-                      <option key={role} value={role}>
-                        {role}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label>
-                  Department
-                  <select
-                    value={formData.department}
-                    onChange={(e) => handleChange("department", e.target.value)}
-                    required
-                  >
-                    {DEPARTMENTS.map((department) => (
-                      <option key={department} value={department}>
-                        {department}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-
-              {/* Location */}
               <label>
                 Location
                 <input
                   type="text"
-                  value={formData.location}
-                  onChange={(e) =>
-                    handleChange("location", e.target.value)
-                  }
+                  name="location"
+                  value={form.location}
+                  onChange={handleChange}
+                  maxLength={200}
                   required
                 />
               </label>
 
-              {/* Description */}
               <label>
                 Description
                 <textarea
-                  value={formData.description}
-                  onChange={(e) =>
-                    handleChange("description", e.target.value)
-                  }
+                  name="description"
+                  value={form.description}
+                  onChange={handleChange}
                   rows={4}
                 />
               </label>
 
-              {/* Category and Priority */}
               <div className="row">
                 <label>
                   Category
                   <select
-                    value={formData.category}
-                    onChange={(e) => handleChange("category", e.target.value)}
+                    name="category_id"
+                    value={form.category_id}
+                    onChange={handleChange}
                     required
                   >
-                    {CATEGORIES.map((category) => (
-                      <option key={category} value={category}>
-                        {category}
+                    {categories.map((c) => (
+                      <option key={c.category_id} value={String(c.category_id)}>
+                        {c.category_name}
                       </option>
                     ))}
                   </select>
@@ -360,45 +270,32 @@ function RequestDetailModal({
                 <label>
                   Priority
                   <select
-                    value={formData.priority}
-                    onChange={(e) =>
-                      handleChange("priority", e.target.value as RepairRequest["priority"])
-                    }
+                    name="priority_id"
+                    value={form.priority_id}
+                    onChange={handleChange}
                     required
                   >
-                    {PRIORITIES.map((priority) => (
-                      <option key={priority} value={priority}>
-                        {priority}
-                      </option>
-                    ))}
+                    <option value="1">Low</option>
+                    <option value="2">Medium</option>
+                    <option value="3">High</option>
                   </select>
                 </label>
               </div>
 
-              {/* Form Buttons */}
               <div className="detail-edit-actions">
-                <button
-                  type="button"
-                  className="btn-cancel"
-                  onClick={handleCancelEdit}
-                >
+                <button type="button" className="btn-cancel" onClick={handleCancelEdit} disabled={saving}>
                   Cancel
                 </button>
-
-                <button type="submit" className="btn-save">
-                  Save Changes
+                <button type="submit" className="btn-save" disabled={saving}>
+                  {saving ? "Saving..." : "Save Changes"}
                 </button>
               </div>
             </form>
           ) : (
-            /* VIEW MODE */
             <>
               <div className="detail-meta">
                 <span className="tag">{request.category}</span>
-
-                <span
-                  className={`priority priority-${request.priority.toLowerCase()}`}
-                >
+                <span className={`priority priority-${request.priority.toLowerCase()}`}>
                   {request.priority} priority
                 </span>
               </div>
@@ -412,25 +309,18 @@ function RequestDetailModal({
                   <LuUser aria-hidden="true" />
                   {request.fullName} · {request.role} · {request.department}
                 </li>
-
                 <li>
                   <LuMapPin aria-hidden="true" />
                   {request.location}
                 </li>
-
                 <li>
                   <LuCalendar aria-hidden="true" />
                   Submitted {submittedAt}
                 </li>
               </ul>
 
-              <h3 className="detail-section-title">
-                Description
-              </h3>
-
-              <p className="detail-desc">
-                {request.description || "No description provided."}
-              </p>
+              <h3 className="detail-section-title">Description</h3>
+              <p className="detail-desc">{request.description || "No description provided."}</p>
 
               <div className="detail-foot">
                 <span className={`status-badge ${request.status}`}>
@@ -439,21 +329,13 @@ function RequestDetailModal({
 
                 <div className="detail-buttons">
                   {request.status === "pending" && (
-                    <button
-                      type="button"
-                      className="btn-edit"
-                      onClick={handleEdit}
-                    >
+                    <button type="button" className="btn-edit" onClick={handleEdit}>
                       <LuPencil aria-hidden="true" />
                       Edit
                     </button>
                   )}
 
-                  <button
-                    type="button"
-                    className="btn-danger"
-                    onClick={() => onDelete(request.id)}
-                  >
+                  <button type="button" className="btn-danger" onClick={() => onDelete(request.id)}>
                     <LuTrash2 aria-hidden="true" />
                     Delete
                   </button>

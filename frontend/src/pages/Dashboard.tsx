@@ -1,5 +1,5 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   LuCircleCheck,
   LuClock,
@@ -7,6 +7,7 @@ import {
   LuLoader,
   LuPlus,
 } from "react-icons/lu";
+
 import EmptyState from "../components/EmptyState";
 import NewRequestModal from "../components/NewRequestModal";
 import RequestCard from "../components/RequestCard";
@@ -15,34 +16,62 @@ import SearchBar from "../components/Searchbar";
 import Sidebar from "../components/Sidebar";
 import StatCard from "../components/StatCard";
 import TicketHistory from "../components/TicketHistory";
-import { useLocalStorage } from "../hooks/useLocalStorage";
+
+import {
+  ApiError,
+  createRequest,
+  deleteRequest,
+  getRequests,
+  logoutUser,
+  updateRequest,
+} from "../services/api";
+
 import type {
   NavFilter,
   NewRequestInput,
   RepairRequest,
   RequestStatus,
 } from "../types/request";
+
 import "./Dashboard.css";
 
 function Dashboard() {
-  // Temporarily save requests in browser localStorage.
-  // This will eventually be replaced with backend API calls.
-  const [requests, setRequests] = useLocalStorage<RepairRequest[]>(
-    "repairsense:requests",
-    [],
-  );
+  const navigate = useNavigate();
 
+  const [requests, setRequests] = useState<RepairRequest[]>([]);
   const [filter, setFilter] = useState<NavFilter>("all");
   const [query, setQuery] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [openInEditMode, setOpenInEditMode] = useState(false);
 
-  // Always get the latest selected request from the list.
-  const selectedRequest =
-    requests.find((r) => r.id === selectedId) ?? null;
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  // Count requests by status.
+  // Load this user's tickets (admins get all). Not logged in -> go to login.
+  useEffect(() => {
+    async function loadRequests() {
+      try {
+        setLoading(true);
+        setError("");
+        setRequests(await getRequests());
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          navigate("/login");
+          return;
+        }
+        setError(err instanceof Error ? err.message : "Could not load requests.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadRequests();
+  }, [navigate]);
+
+  const selectedRequest = requests.find((r) => r.id === selectedId) ?? null;
+
   const countByStatus = (status: RequestStatus) =>
     requests.filter((r) => r.status === status).length;
 
@@ -53,76 +82,79 @@ function Dashboard() {
     resolved: countByStatus("resolved"),
   };
 
-  // Filter and search requests.
   const visibleRequests = requests.filter((r) => {
     const matchesFilter =
       filter === "all" ||
       filter === "ticket-progress" ||
-      filter === "history";
-  
+      filter === "history" ||
+      r.status === filter;
+
     const text = `${r.title} ${r.location}`.toLowerCase();
-  
     return matchesFilter && text.includes(query.trim().toLowerCase());
   });
 
+  async function handleAddRequest(input: NewRequestInput) {
+    if (saving) return;
 
-  // Add a new maintenance request.
-  function handleAddRequest(input: NewRequestInput) {
-    const newRequest: RepairRequest = {
-      ...input,
-      id: crypto.randomUUID(),
-      status: "pending",
-      createdAt: new Date().toISOString(),
-    };
-
-    setRequests((prev) => [newRequest, ...prev]);
-    setIsModalOpen(false);
+    try {
+      setSaving(true);
+      setError("");
+      const created = await createRequest(input);
+      setRequests((prev) => [created, ...prev]);
+      setIsModalOpen(false);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not create request.";
+      setError(message);
+      throw new Error(message); // lets the modal show it too
+    } finally {
+      setSaving(false);
+    }
   }
 
-  // Delete a maintenance request.
-  function handleDelete(id: string) {
+  async function handleUpdateRequest(id: string, input: NewRequestInput) {
+    const updated = await updateRequest(id, input);
+    setRequests((prev) => prev.map((r) => (r.id === id ? updated : r)));
+  }
+
+  async function handleDelete(id: string) {
     if (!window.confirm("Delete this request?")) return;
 
-    setRequests((prev) => prev.filter((r) => r.id !== id));
-
-    // Close the detail window if the deleted request was open.
-    setSelectedId((current) => (current === id ? null : current));
-    setOpenInEditMode(false);
+    try {
+      setError("");
+      await deleteRequest(id);
+      setRequests((prev) => prev.filter((r) => r.id !== id));
+      setSelectedId((current) => (current === id ? null : current));
+      setOpenInEditMode(false);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not delete request.";
+      setError(message);
+      window.alert(message);
+    }
   }
 
-  // Update an existing maintenance request.
-  function handleUpdateRequest(
-    id: string,
-    updates: Partial<RepairRequest>,
-  ) {
-    setRequests((prev) =>
-      prev.map((request) =>
-        request.id === id
-          ? { ...request, ...updates }
-          : request,
-      ),
-    );
-  }
-
-  // Open a request directly in edit mode.
   function handleEditRequest(id: string) {
     setSelectedId(id);
     setOpenInEditMode(true);
   }
 
-  // Close the request details modal.
+  function handleOpen(id: string) {
+    setSelectedId(id);
+    setOpenInEditMode(false);
+  }
+
   function handleCloseDetails() {
     setSelectedId(null);
     setOpenInEditMode(false);
   }
 
+  async function handleLogout() {
+    await logoutUser().catch(() => {});
+    navigate("/login");
+  }
+
   return (
     <div className="app">
-      <Sidebar
-        activeFilter={filter}
-        counts={counts}
-        onFilterChange={setFilter}
-      />
+      <Sidebar activeFilter={filter} counts={counts} onFilterChange={setFilter} />
 
       <main className="main">
         <header className="page-head">
@@ -131,98 +163,67 @@ function Dashboard() {
             <p>Report and track repair concerns</p>
           </div>
 
-          <button
-            className="btn-primary"
-            type="button"
-            onClick={() => setIsModalOpen(true)}
-          >
-            <LuPlus aria-hidden="true" />
-            New Request
-          </button>
+          <div style={{ display: "flex", gap: "8px" }}>
+            <button className="btn-primary" type="button" onClick={() => setIsModalOpen(true)}>
+              <LuPlus aria-hidden="true" />
+              New Request
+            </button>
+            <button className="btn-secondary" type="button" onClick={handleLogout}>
+              Log out
+            </button>
+          </div>
         </header>
 
         <section className="stats">
-          <StatCard
-            label="Total"
-            value={counts.all}
-            icon={LuLayoutGrid}
-            tone="total"
-          />
-
-          <StatCard
-            label="Pending"
-            value={counts.pending}
-            icon={LuClock}
-            tone="pending"
-          />
-
-          <StatCard
-            label="In Progress"
-            value={counts.progress}
-            icon={LuLoader}
-            tone="progress"
-          />
-
-          <StatCard
-            label="Resolved"
-            value={counts.resolved}
-            icon={LuCircleCheck}
-            tone="resolved"
-          />
+          <StatCard label="Total" value={counts.all} icon={LuLayoutGrid} tone="total" />
+          <StatCard label="Pending" value={counts.pending} icon={LuClock} tone="pending" />
+          <StatCard label="In Progress" value={counts.progress} icon={LuLoader} tone="progress" />
+          <StatCard label="Resolved" value={counts.resolved} icon={LuCircleCheck} tone="resolved" />
         </section>
 
         <SearchBar value={query} onChange={setQuery} />
-        
-      {filter === "ticket-progress" ? (
-        <TicketHistory
-          key="progress"
-          progress
-          requests={visibleRequests}
-          onOpen={(id) => {
-            setSelectedId(id);
-            setOpenInEditMode(false);
-          }}
-        />
-      ) : filter === "history" ? (
-        <TicketHistory
-          key="history"
-          requests={visibleRequests}
-          onOpen={(id) => {
-            setSelectedId(id);
-            setOpenInEditMode(false);
-          }}
-        />
-      ) : visibleRequests.length > 0 ? (
-        <section className="grid">
-          {visibleRequests.map((request) => (
-            <RequestCard
-              key={request.id}
-              request={request}
-              onOpen={(id) => {
-                setSelectedId(id);
-                setOpenInEditMode(false);
-              }}
-              onEdit={handleEditRequest}
-              onDelete={handleDelete}
-            />
-          ))}
-        </section>
-      ) : (
-  <EmptyState hasRequests={requests.length > 0} />
-)}
+
+        {error && (
+          <p className="error-message" role="alert">
+            {error}
+          </p>
+        )}
+
+        {loading ? (
+          <p>Loading requests from database...</p>
+        ) : filter === "ticket-progress" ? (
+          <TicketHistory key="progress" progress requests={visibleRequests} onOpen={handleOpen} />
+        ) : filter === "history" ? (
+          <TicketHistory key="history" requests={visibleRequests} onOpen={handleOpen} />
+        ) : visibleRequests.length > 0 ? (
+          <section className="grid">
+            {visibleRequests.map((request) => (
+              <RequestCard
+                key={request.id}
+                request={request}
+                onOpen={handleOpen}
+                onEdit={handleEditRequest}
+                onDelete={handleDelete}
+              />
+            ))}
+          </section>
+        ) : (
+          <EmptyState hasRequests={requests.length > 0} />
+        )}
       </main>
 
-      {/* New Request Modal */}
       {isModalOpen && (
         <NewRequestModal
-          onClose={() => setIsModalOpen(false)}
+          onClose={() => {
+            if (!saving) setIsModalOpen(false);
+          }}
           onSubmit={handleAddRequest}
         />
       )}
 
-      {/* Request Details and Edit Modal */}
       {selectedRequest && (
         <RequestDetailModal
+          key={selectedRequest.id}
           request={selectedRequest}
           startInEditMode={openInEditMode}
           onClose={handleCloseDetails}
