@@ -1,4 +1,3 @@
-
 require("dotenv").config();
 
 const express = require("express");
@@ -6,8 +5,9 @@ const cors = require("cors");
 const path = require("path");
 const pool = require("./db");
 const session = require("express-session");
-const authRouter = require("./routes/auth");
 
+const authRouter = require("./routes/auth");
+const adminRouter = require("./routes/admin");
 const requestsRouter = require("./routes/requests");
 const categoriesRouter = require("./routes/categories");
 
@@ -59,7 +59,8 @@ app.get("/api/health/db", async (req, res) => {
 
 app.use("/api/requests", requestsRouter);
 app.use("/api/categories", categoriesRouter);
-
+app.use("/api/auth", authRouter);
+app.use("/api/admin", adminRouter);
 app.use((err, req, res, next) => {
     console.error("Server Error:", err);
 
