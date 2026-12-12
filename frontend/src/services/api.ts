@@ -1,5 +1,7 @@
 import type {
+  AdminUser,
   Category,
+  HistoryEntry,
   NewRequestInput,
   Priority,
   RepairRequest,
@@ -35,13 +37,25 @@ type DatabaseTicket = {
   created_at: string;
 };
 
+// database text -> frontend value
 const STATUS_MAP: Record<string, RequestStatus> = {
   Pending: "pending",
   "In Progress": "progress",
   Resolved: "resolved",
 };
 
-const PRIORITY_MAP: Record<number, Priority> = { 1: "Low", 2: "Medium", 3: "High" };
+// frontend value -> database text
+const STATUS_TO_DB: Record<RequestStatus, string> = {
+  pending: "Pending",
+  progress: "In Progress",
+  resolved: "Resolved",
+};
+
+const PRIORITY_MAP: Record<number, Priority> = {
+  1: "Low",
+  2: "Medium",
+  3: "High",
+};
 
 function mapTicket(t: DatabaseTicket): RepairRequest {
   return {
@@ -78,9 +92,9 @@ async function api(path: string, options: RequestInit = {}): Promise<Response> {
   return response;
 }
 
-function jsonOptions(body: unknown): RequestInit {
+function jsonOptions(body: unknown, method = "POST"): RequestInit {
   return {
-    method: "POST",
+    method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   };
@@ -148,4 +162,38 @@ export async function updateRequest(id: string, input: NewRequestInput): Promise
 
 export async function deleteRequest(id: string): Promise<void> {
   await api(`/requests/${id}`, { method: "DELETE" });
+}
+
+// ADMIN
+export async function updateRequestStatus(
+  id: string,
+  status: RequestStatus,
+  remarks: string,
+): Promise<RepairRequest> {
+  const res = await api(
+    `/requests/${id}/status`,
+    jsonOptions({ status: STATUS_TO_DB[status], remarks }, "PATCH"),
+  );
+  return mapTicket(await res.json());
+}
+
+export async function getUsers(): Promise<AdminUser[]> {
+  const res = await api("/admin/users");
+  return res.json();
+}
+
+export async function updateUser(
+  id: number,
+  input: { full_name: string; role: string; department: string },
+): Promise<void> {
+  await api(`/admin/users/${id}`, jsonOptions(input, "PUT"));
+}
+
+export async function deleteUser(id: number): Promise<void> {
+  await api(`/admin/users/${id}`, { method: "DELETE" });
+}
+
+export async function getHistory(): Promise<HistoryEntry[]> {
+  const res = await api("/admin/history");
+  return res.json();
 }
