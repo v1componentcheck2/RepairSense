@@ -6,7 +6,7 @@ const path = require("path");
 const pool = require("./db");
 const session = require("express-session");
 
-const authRouter = require("./middleware/auth");
+const authRouter = require("./routes/auth");
 const adminRouter = require("./routes/admin");
 const requestsRouter = require("./routes/requests");
 const categoriesRouter = require("./routes/categories");

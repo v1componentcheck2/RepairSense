@@ -2,7 +2,7 @@ const express = require("express");
 const path = require("path");
 const fs = require("fs");
 const pool = require("../db");
-const { requireAuth, requireAdmin } = require("./auth");
+const { requireAuth, requireAdmin } = require("../middleware/auth");
 const upload = require("../uploads/upload");
 
 const router = express.Router();
