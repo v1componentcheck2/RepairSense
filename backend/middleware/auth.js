@@ -1,7 +1,7 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const pool = require("../db");
-const { requireAuth } = require("../middleware/auth");
+const { requireAuth } = require("./auth");
 
 const router = express.Router();
 const SIGNUP_ROLES = ["Student", "Faculty"]; // admin can never be chosen at signup

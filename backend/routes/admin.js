@@ -1,6 +1,6 @@
 const express = require("express");
 const pool = require("../db");
-const { requireAuth, requireAdmin } = require("../middleware/auth");
+const { requireAuth, requireAdmin } = require("./auth");
 
 const router = express.Router();
 const ROLES = ["Student", "Faculty", "admin"];
